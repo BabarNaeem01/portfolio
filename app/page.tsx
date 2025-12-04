@@ -13,13 +13,19 @@ export default function Home() {
   const [menuCursorPosition, setMenuCursorPosition] = useState({ x: 0, y: 0 });
   const [showMenuCursor, setShowMenuCursor] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
-  const [hoverFirstPart, setHoverFirstPart] = useState(false);
-  const [hoverSecondPart, setHoverSecondPart] = useState(false);
   const [introScrollProgress, setIntroScrollProgress] = useState(0);
-  const [isIntroLocked, setIsIntroLocked] = useState(false);
+  const [introLinesAnimated, setIntroLinesAnimated] = useState(false);
   const introSectionRef = useRef<HTMLDivElement>(null);
-  const introLockStartY = useRef<number>(0);
-  const introScrollDelta = useRef<number>(0);
+  const introLinesRef = useRef<HTMLDivElement>(null);
+
+  const scrollToIntroSection = () => {
+    if (introSectionRef.current) {
+      // Scroll to just below the image grid / into the intro paragraph area
+      const offset = 1200;
+      const top = introSectionRef.current.offsetTop + offset;
+      window.scrollTo({ top, behavior: 'smooth' });
+    }
+  };
 
   useEffect(() => {
     // Trigger fade-in animation on mount
@@ -43,82 +49,60 @@ export default function Home() {
     return () => clearInterval(interval);
   }, []);
 
+  // Trigger line-stretch animation for intro section dividers when we actually
+  // scroll down into the introduction content (not just when the padded section starts)
+  useEffect(() => {
+    if (!introLinesRef.current) return;
+
+    const targetEl = introLinesRef.current;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setIntroLinesAnimated(true);
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      {
+        root: null,
+        threshold: 0.2,
+      }
+    );
+
+    observer.observe(targetEl);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     const handleScroll = () => {
       if (!introSectionRef.current) return;
-      
+
       const rect = introSectionRef.current.getBoundingClientRect();
       const windowHeight = window.innerHeight;
-      const sectionTop = rect.top;
       const sectionHeight = rect.height;
-      
-      // Check if section is in viewport (top of section is above viewport bottom)
-      const isInView = sectionTop < windowHeight && sectionTop > -sectionHeight;
-      
-      if (isInView && !isIntroLocked && sectionTop < windowHeight * 0.5) {
-        // Lock scroll when section enters and reaches trigger point
-        setIsIntroLocked(true);
-        introLockStartY.current = window.scrollY;
-        introScrollDelta.current = 0;
-        document.body.style.overflow = 'hidden';
-      }
-      
-      if (isIntroLocked) {
-        // Prevent default scroll and track scroll attempts
-        const currentScrollY = window.scrollY;
-        const scrollAttempt = currentScrollY - introLockStartY.current;
-        
-        // Convert scroll attempts to progress (0 to 1)
-        // Use a threshold like 800px of scroll attempts = full progress
-        const scrollThreshold = 800;
-        const progress = Math.max(0, Math.min(1, Math.abs(scrollAttempt) / scrollThreshold));
-        setIntroScrollProgress(progress);
-        
-        // Lock scroll position
-        window.scrollTo(0, introLockStartY.current);
-        
-        // Unlock when progress reaches 1
-        if (progress >= 1) {
-          setIsIntroLocked(false);
-          document.body.style.overflow = 'auto';
-        }
-      } else if (!isInView) {
-        // Reset when section is out of view
-        setIntroScrollProgress(0);
-        setIsIntroLocked(false);
-        document.body.style.overflow = 'auto';
-      }
-    };
 
-    const handleWheel = (e: WheelEvent) => {
-      if (isIntroLocked && introSectionRef.current) {
-        e.preventDefault();
-        const delta = e.deltaY;
-        introScrollDelta.current += delta;
-        
-        // Convert wheel delta to progress
-        const scrollThreshold = 800;
-        const progress = Math.max(0, Math.min(1, Math.abs(introScrollDelta.current) / scrollThreshold));
-        setIntroScrollProgress(progress);
-        
-        // Unlock when progress reaches 1
-        if (progress >= 1) {
-          setIsIntroLocked(false);
-          document.body.style.overflow = 'auto';
-        }
-      }
+      // Calculate how much of the intro section has been scrolled through while it's in view
+      const visibleTop = Math.min(Math.max(-rect.top, 0), sectionHeight);
+      const progress = Math.max(
+        0,
+        Math.min(1, visibleTop / Math.max(sectionHeight, 1))
+      );
+
+      setIntroScrollProgress(progress);
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('wheel', handleWheel, { passive: false });
     handleScroll();
-    
+
     return () => {
       window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('wheel', handleWheel);
-      document.body.style.overflow = 'auto';
     };
-  }, [isIntroLocked]);
+  }, []);
 
   useEffect(() => {
     if (isMenuOpen) {
@@ -138,6 +122,9 @@ export default function Home() {
     } else {
       document.body.classList.remove('menu-open');
       document.body.style.overflow = 'auto';
+      // Ensure custom menu cursor is hidden when menu closes
+      setShowMenuCursor(false);
+      setMenuCursorPosition({ x: 0, y: 0 });
       // Reset lines when menu closes
       const line1 = document.getElementById('line1');
       const line2 = document.getElementById('line2');
@@ -246,6 +233,8 @@ export default function Home() {
                     onClick={() => {
                       setIsMenuOpen(false);
                       setSelectedOption('01 Home');
+                      // Hide menu cursor when navigating
+                      setShowMenuCursor(false);
                     }}
                   >
                     <div className="text-3xl text-gray-300 font-bold mb-2" style={{ fontFamily: 'Arial, sans-serif' }}>01</div>
@@ -261,9 +250,13 @@ export default function Home() {
                   <a 
                     href="#about" 
                     className="block hover:text-gray-300 transition-colors"
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.preventDefault();
                       setIsMenuOpen(false);
                       setSelectedOption('02 About Me');
+                      // Hide menu cursor when navigating
+                      setShowMenuCursor(false);
+                      scrollToIntroSection();
                     }}
                   >
                     <div className="text-3xl text-gray-300 font-bold mb-2" style={{ fontFamily: 'Arial, sans-serif' }}>02</div>
@@ -452,8 +445,8 @@ export default function Home() {
               onMouseLeave={handleImageMouseLeave}
             >
               <img 
-                src="/images/adriannelenker01.jpg" 
-                alt="adriannelenker01" 
+                src="/images/hq720.jpg" 
+                alt="hq720" 
                 className="w-auto h-auto object-cover"
                 style={{ 
                   width: '900px'
@@ -540,12 +533,13 @@ export default function Home() {
       </section>
 
       {/* Introduction Section */}
-      <section ref={introSectionRef} className="py-20 px-6 bg-black" style={{ paddingTop: '1300px' }}>
+      <section id="about" ref={introSectionRef} className="py-20 px-6 bg-black" style={{ paddingTop: '1300px' }}>
         <div className="max-w-7xl mx-auto">
           <div className="mb-8" style={{ marginTop: '-60px', marginBottom: '100px', marginLeft: '-24px', marginRight: '-24px' }}>
-            <div className="h-px bg-gray-300 w-full"></div>
+            <div className={`h-px bg-gray-300 w-full line-stretch ${introLinesAnimated ? 'animate' : ''}`}></div>
           </div>
           <div 
+            ref={introLinesRef}
             className="flex items-start gap-12" 
             style={{ 
               marginTop: '80px',
@@ -562,10 +556,8 @@ export default function Home() {
             <div className="flex-1" style={{ paddingLeft: '0', marginLeft: '-50px' }}>
               <p className="text-5xl md:text-6xl font-normal text-gray-500 leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
                 <span 
-                  onMouseEnter={() => setHoverFirstPart(true)}
-                  onMouseLeave={() => setHoverFirstPart(false)}
                   style={{ 
-                    color: hoverFirstPart ? '#ffffff' : (introScrollProgress > 0 && introScrollProgress <= 0.5 ? '#ffffff' : '#6b7280'),
+                    color: introScrollProgress > 0 && introScrollProgress <= 0.5 ? '#ffffff' : '#6b7280',
                     transition: 'color 0.3s ease',
                     cursor: 'default'
                   }}
@@ -574,10 +566,8 @@ export default function Home() {
                 </span>
                 {' '}
                 <span 
-                  onMouseEnter={() => setHoverSecondPart(true)}
-                  onMouseLeave={() => setHoverSecondPart(false)}
                   style={{ 
-                    color: hoverSecondPart ? '#ffffff' : (introScrollProgress > 0.5 ? '#ffffff' : '#6b7280'),
+                    color: introScrollProgress > 0.5 ? '#ffffff' : '#6b7280',
                     transition: 'color 0.3s ease',
                     cursor: 'default'
                   }}
@@ -587,11 +577,15 @@ export default function Home() {
               </p>
             </div>
           </div>
+          {/* Bottom divider matching the top line, starting its stretch slightly later */}
+          <div style={{ marginTop: '80px', marginLeft: '-24px', marginRight: '-24px' }}>
+            <div className={`h-px bg-gray-300 w-full line-stretch line-stretch-delayed ${introLinesAnimated ? 'animate' : ''}`}></div>
+          </div>
         </div>
       </section>
 
       {/* About Section */}
-      <section id="about" className="py-20 px-6 bg-black" style={{ paddingTop: '2500px' }}>
+      <section id="about-me" className="py-20 px-6 bg-black" style={{ paddingTop: '2500px' }}>
         <div className="max-w-4xl mx-auto">
           <h2 className="text-4xl font-bold text-white mb-12 text-center" style={{ fontFamily: 'Minecraft, monospace' }}>About Me</h2>
           <div className="grid md:grid-cols-2 gap-12 items-center">
@@ -741,7 +735,7 @@ export default function Home() {
                   View My Projects
                 </a>
                 <a 
-                  href="#about"
+                  href="#about-me"
                   className="block text-gray-400 hover:text-blue-400 transition-colors"
                 >
                   Learn More About Me
