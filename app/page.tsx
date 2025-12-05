@@ -581,6 +581,46 @@ export default function Home() {
           <div style={{ marginTop: '80px', marginLeft: '-24px', marginRight: '-24px' }}>
             <div className={`h-px bg-gray-300 w-full line-stretch line-stretch-delayed ${introLinesAnimated ? 'animate' : ''}`}></div>
           </div>
+          {/* Aesthetic With Purpose and Right aligned text container */}
+          <div className="flex items-center justify-between" style={{ marginTop: '40px', fontFamily: 'Arial, sans-serif' }}>
+            {/* Aesthetic With Purpose text */}
+            <div className="text-left" style={{ marginLeft: '-50px' }}>
+              <div className="text-4xl md:text-5xl font-normal text-white leading-tight">
+                Aesthetic With Purpose:
+              </div>
+              <div className="text-4xl md:text-5xl font-normal text-white leading-tight mt-2">
+                Where design chooses meaning over noise
+              </div>
+            </div>
+            {/* Right aligned text */}
+            <div className="text-right">
+              <div className="text-lg md:text-xl font-normal text-white leading-tight">
+                In a world overflowing with everything, creation becomes our quiet rebellion.
+              </div>
+              <div className="text-sm md:text-base font-normal text-gray-400 leading-tight mt-2">
+                // As recounted once upon a time in history.
+              </div>
+            </div>
+          </div>
+          {/* Rotated Video */}
+          <div className="flex justify-center" style={{ width: '100%', marginTop: '-380px' }}>
+            <video 
+              autoPlay
+              loop
+              muted
+              playsInline
+              style={{ 
+                transform: 'rotate(90deg)',
+                width: '50vw',
+                maxWidth: '50vw',
+                height: 'auto',
+                objectFit: 'contain',
+                clipPath: 'inset(0 15% 0 15%)'
+              }}
+            >
+              <source src="/videos/vid0001.mp4" type="video/mp4" />
+            </video>
+          </div>
         </div>
       </section>
 
